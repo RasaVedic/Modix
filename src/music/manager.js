@@ -24,8 +24,8 @@ export function createMusicManager(client) {
     },
     new Connectors.DiscordJS(client),
     settings.lavalink.nodes.map(node => ({
-      name: node.host,
-      url: `${node.host}:${node.port}`,
+      name: node.name || node.host,
+      url: `${node.secure ? 'https://' : 'http://'}${node.host}:${node.port}`,
       auth: node.password,
       secure: node.secure || false
     })),
@@ -33,7 +33,7 @@ export function createMusicManager(client) {
       moveOnDisconnect: false,
       resume: false,
       resumeTimeout: 30,
-      reconnectTries: 2,
+      reconnectTries: 3,
       reconnectInterval: 5,
       restTimeout: 60,
       userAgentSuffix: 'DiscordMusicBot/1.0'
@@ -41,19 +41,29 @@ export function createMusicManager(client) {
   );
 
   kazagumo.shoukaku.on('ready', (name) => {
-    console.log(`[Lavalink] Node ${name} is ready`);
+    console.log(`[Lavalink] ✅ Node ${name} is ready and connected`);
   });
 
-  kazagumo.shoukaku.on('error', (name, error) => {
-    console.error(`[Lavalink] Node ${name} error:`, error);
+  kazagumo.shoukaku.on('error', async (name, error) => {
+    console.error(`[Lavalink] ❌ Node ${name} error:`, error);
+    await notifyNodeError(client, name, error);
   });
 
   kazagumo.shoukaku.on('close', (name, code, reason) => {
-    console.log(`[Lavalink] Node ${name} closed with code ${code}: ${reason}`);
+    console.log(`[Lavalink] 🔴 Node ${name} closed with code ${code}: ${reason}`);
   });
 
-  kazagumo.shoukaku.on('disconnect', (name, count) => {
-    console.log(`[Lavalink] Node ${name} disconnected. Attempt: ${count}`);
+  kazagumo.shoukaku.on('disconnect', async (name, count) => {
+    console.log(`[Lavalink] ⚠️ Node ${name} disconnected. Attempt: ${count}`);
+    
+    const allNodesDisconnected = Array.from(kazagumo.shoukaku.nodes.values()).every(
+      node => node.state !== 2
+    );
+    
+    if (allNodesDisconnected) {
+      console.error('[Lavalink] 🚨 All nodes are disconnected!');
+      await notifyAllNodesDown(client);
+    }
   });
 
   kazagumo.on('playerStart', (player, track) => {
@@ -211,6 +221,55 @@ export function createMusicManager(client) {
   return kazagumo;
 }
 
+async function notifyNodeError(client, nodeName, error) {
+  try {
+    const ownerId = process.env.OWNER_ID;
+    if (!ownerId) return;
+
+    const owner = await client.users.fetch(ownerId).catch(() => null);
+    if (!owner) return;
+
+    const { EmbedBuilder } = await import('discord.js');
+    const errorEmbed = new EmbedBuilder()
+      .setColor('#FF0000')
+      .setTitle('🚨 Lavalink Node Error')
+      .setDescription(`**Node:** ${nodeName}\n**Error:** \`${error.message || error}\``)
+      .setTimestamp();
+
+    await owner.send({ embeds: [errorEmbed] }).catch(err => {
+      console.error('[Notification] Failed to send DM to owner:', err);
+    });
+  } catch (err) {
+    console.error('[Notification] Error in notifyNodeError:', err);
+  }
+}
+
+async function notifyAllNodesDown(client) {
+  try {
+    const ownerId = process.env.OWNER_ID;
+    if (!ownerId) return;
+
+    const owner = await client.users.fetch(ownerId).catch(() => null);
+    if (!owner) return;
+
+    const { EmbedBuilder } = await import('discord.js');
+    const errorEmbed = new EmbedBuilder()
+      .setColor('#FF0000')
+      .setTitle('🚨 Critical: All Lavalink Nodes Down')
+      .setDescription('All Lavalink nodes are currently disconnected. Music playback is unavailable.')
+      .addFields(
+        { name: 'Action Required', value: 'Please check the Lavalink servers and restart the bot if needed.' }
+      )
+      .setTimestamp();
+
+    await owner.send({ embeds: [errorEmbed] }).catch(err => {
+      console.error('[Notification] Failed to send DM to owner:', err);
+    });
+  } catch (err) {
+    console.error('[Notification] Error in notifyAllNodesDown:', err);
+  }
+}
+
 export function getMusicManager() {
   return kazagumo;
 }
@@ -218,6 +277,14 @@ export function getMusicManager() {
 export async function playTrack(guildId, voiceChannelId, textChannelId, query, requester) {
   if (!kazagumo) {
     throw new Error('Music manager not initialized');
+  }
+
+  const availableNodes = Array.from(kazagumo.shoukaku.nodes.values()).filter(
+    node => node.state === 2
+  );
+  
+  if (availableNodes.length === 0) {
+    throw new Error('No Lavalink nodes available. Please try again later. The bot owner has been notified.');
   }
 
   try {
