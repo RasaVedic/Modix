@@ -1,7 +1,7 @@
 {
   "prefix": "!",
   "embedColor": "#9B59B6",
-  "autoDeleteTime": 30000,
+  "autoDeleteTime": 60000,
   "nightMode": {
     "enabled": true,
     "startHour": 22,
