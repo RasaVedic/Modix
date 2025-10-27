@@ -10,6 +10,8 @@ const __dirname = dirname(__filename);
 const settings = JSON.parse(readFileSync(join(__dirname, '../config/settings.json'), 'utf-8'));
 
 let kazagumo = null;
+let lastNotificationTime = 0;
+const NOTIFICATION_COOLDOWN = 300000; // 5 minutes
 
 export function createMusicManager(client) {
   kazagumo = new Kazagumo(
@@ -25,7 +27,7 @@ export function createMusicManager(client) {
     new Connectors.DiscordJS(client),
     settings.lavalink.nodes.map(node => ({
       name: node.name || node.host,
-      url: `${node.secure ? 'https://' : 'http://'}${node.host}:${node.port}`,
+      url: `${node.host}:${node.port}`,
       auth: node.password,
       secure: node.secure || false
     })),
@@ -46,7 +48,6 @@ export function createMusicManager(client) {
 
   kazagumo.shoukaku.on('error', async (name, error) => {
     console.error(`[Lavalink] ❌ Node ${name} error:`, error);
-    await notifyNodeError(client, name, error);
   });
 
   kazagumo.shoukaku.on('close', (name, code, reason) => {
@@ -60,9 +61,13 @@ export function createMusicManager(client) {
       node => node.state !== 2
     );
     
-    if (allNodesDisconnected) {
+    if (allNodesDisconnected && count === 0) {
       console.error('[Lavalink] 🚨 All nodes are disconnected!');
-      await notifyAllNodesDown(client);
+      const now = Date.now();
+      if (now - lastNotificationTime > NOTIFICATION_COOLDOWN) {
+        await notifyAllNodesDown(client);
+        lastNotificationTime = now;
+      }
     }
   });
 
@@ -219,29 +224,6 @@ export function createMusicManager(client) {
   });
 
   return kazagumo;
-}
-
-async function notifyNodeError(client, nodeName, error) {
-  try {
-    const ownerId = process.env.OWNER_ID;
-    if (!ownerId) return;
-
-    const owner = await client.users.fetch(ownerId).catch(() => null);
-    if (!owner) return;
-
-    const { EmbedBuilder } = await import('discord.js');
-    const errorEmbed = new EmbedBuilder()
-      .setColor('#FF0000')
-      .setTitle('🚨 Lavalink Node Error')
-      .setDescription(`**Node:** ${nodeName}\n**Error:** \`${error.message || error}\``)
-      .setTimestamp();
-
-    await owner.send({ embeds: [errorEmbed] }).catch(err => {
-      console.error('[Notification] Failed to send DM to owner:', err);
-    });
-  } catch (err) {
-    console.error('[Notification] Error in notifyNodeError:', err);
-  }
 }
 
 async function notifyAllNodesDown(client) {
