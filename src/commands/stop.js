@@ -4,8 +4,10 @@ import { isNightMode, getAutoDeleteTime } from '../utils/timeUtils.js';
 
 export default {
   name: 'stop',
+  category: 'Music Control',
   aliases: ['dc', 'disconnect', 'leave'],
   description: 'Stop the music and disconnect the bot',
+  usage: '!stop',
   async execute(message, args, client) {
     const voiceChannel = message.member?.voice?.channel;
     if (!voiceChannel) {

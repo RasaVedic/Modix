@@ -4,8 +4,10 @@ import { isNightMode, getAutoDeleteTime } from '../utils/timeUtils.js';
 
 export default {
   name: 'skip',
+  category: 'Music Control',
   aliases: ['s', 'next'],
   description: 'Skip the current song',
+  usage: '!skip',
   async execute(message, args, client) {
     const voiceChannel = message.member?.voice?.channel;
     if (!voiceChannel) {

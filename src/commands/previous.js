@@ -4,8 +4,10 @@ import { isNightMode, getAutoDeleteTime } from '../utils/timeUtils.js';
 
 export default {
   name: 'previous',
+  category: 'Music Control',
   aliases: ['prev', 'back'],
   description: 'Play the previous song',
+  usage: '!previous',
   async execute(message, args, client) {
     const voiceChannel = message.member?.voice?.channel;
     if (!voiceChannel) {

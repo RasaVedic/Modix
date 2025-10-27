@@ -4,8 +4,10 @@ import { getAutoDeleteTime } from '../utils/timeUtils.js';
 
 export default {
   name: 'autoplay',
+  category: 'Music Control',
   aliases: ['ap'],
   description: 'Toggle autoplay on or off',
+  usage: '!autoplay',
   async execute(message, args, client) {
     const manager = getMusicManager();
     const player = manager?.players.get(message.guild.id);

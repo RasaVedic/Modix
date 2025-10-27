@@ -5,8 +5,10 @@ import { isNightMode, getAutoDeleteTime } from '../utils/timeUtils.js';
 
 export default {
   name: 'queue',
+  category: 'Queue Management',
   aliases: ['q', 'list'],
   description: 'Show the current music queue',
+  usage: '!queue',
   async execute(message, args, client) {
     try {
       const manager = getMusicManager();

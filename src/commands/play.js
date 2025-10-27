@@ -6,8 +6,10 @@ import spotifyClient from '../utils/spotify.js';
 
 export default {
   name: 'play',
+  category: 'Music Control',
   aliases: ['p'],
   description: 'Play a song from Spotify',
+  usage: '!play <song name or Spotify URL>',
   async execute(message, args, client) {
     if (!args.length) {
       const errorMsg = await message.reply({
