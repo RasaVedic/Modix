@@ -146,7 +146,14 @@ All commands support aliases for quicker usage:
 - `!help` or `!h` or `!commands` - Show all commands
 
 ## Recent Changes
-- **2025-10-27**: Major improvements and bug fixes
+- **2025-10-27**: Major feature update - Multi-node failover, playlist support, and performance optimizations
+  - **Multi-Node Lavalink**: Added 3 public Lavalink nodes with automatic failover
+  - **Owner Notifications**: Bot sends DM to owner when all nodes are down (throttled to prevent spam)
+  - **Playlist Support**: Full Spotify playlist/album support with pagination (up to 500 tracks for playlists)
+  - **Batch Queuing**: Parallel track loading for playlists/albums (significantly faster)
+  - **Help Command Redesign**: Interactive dropdown menu with categories
+  - **Aliases Command**: New command to view all command shortcuts
+  - **Performance Optimizations**: Added timeouts to API calls, removed excessive logging
   - Fixed queue advancement - songs now play automatically when current song ends
   - Fixed message display - shows "Added to queue" when song is already playing
   - Added autoplay feature - automatically plays similar songs from same artist

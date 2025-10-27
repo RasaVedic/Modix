@@ -1,5 +1,5 @@
 import { GuildMember } from 'discord.js';
-import { playTrack, getMusicManager } from '../music/manager.js';
+import { playTrack, getMusicManager, batchPlayTracks } from '../music/manager.js';
 import { createMusicEmbed, createErrorEmbed, createSuccessEmbed } from '../utils/embed.js';
 import { isNightMode, getAutoDeleteTime } from '../utils/timeUtils.js';
 import spotifyClient from '../utils/spotify.js';
@@ -86,27 +86,17 @@ export default {
           }, 'Loading')]
         });
 
-        const manager = getMusicManager();
-        const existingPlayer = manager?.players.get(message.guild.id);
-        
-        let addedCount = 0;
-        for (const trackInfo of playlistData.tracks) {
-          try {
-            await playTrack(
-              message.guild.id,
-              voiceChannel.id,
-              message.channel.id,
-              trackInfo.url,
-              message.author
-            );
-            addedCount++;
-          } catch (err) {
-            console.error(`Failed to add track ${trackInfo.name}:`, err);
-          }
-        }
+        const trackUrls = playlistData.tracks.map(t => t.url);
+        const addedCount = await batchPlayTracks(
+          message.guild.id,
+          voiceChannel.id,
+          message.channel.id,
+          trackUrls,
+          message.author
+        );
 
         await loadingMsg.edit({
-          embeds: [createSuccessEmbed(`✅ Added **${addedCount}** tracks from playlist **${playlistData.name}**`)]
+          embeds: [createSuccessEmbed(`✅ Added **${addedCount}/${playlistData.tracks.length}** tracks from playlist **${playlistData.name}**`)]
         });
 
         setTimeout(() => {
@@ -137,27 +127,17 @@ export default {
           }, 'Loading')]
         });
 
-        const manager = getMusicManager();
-        const existingPlayer = manager?.players.get(message.guild.id);
-        
-        let addedCount = 0;
-        for (const trackInfo of albumData.tracks) {
-          try {
-            await playTrack(
-              message.guild.id,
-              voiceChannel.id,
-              message.channel.id,
-              trackInfo.url,
-              message.author
-            );
-            addedCount++;
-          } catch (err) {
-            console.error(`Failed to add track ${trackInfo.name}:`, err);
-          }
-        }
+        const trackUrls = albumData.tracks.map(t => t.url);
+        const addedCount = await batchPlayTracks(
+          message.guild.id,
+          voiceChannel.id,
+          message.channel.id,
+          trackUrls,
+          message.author
+        );
 
         await loadingMsg.edit({
-          embeds: [createSuccessEmbed(`✅ Added **${addedCount}** tracks from album **${albumData.name}**`)]
+          embeds: [createSuccessEmbed(`✅ Added **${addedCount}/${albumData.tracks.length}** tracks from album **${albumData.name}**`)]
         });
 
         setTimeout(() => {

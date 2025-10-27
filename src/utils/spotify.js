@@ -21,12 +21,13 @@ class SpotifyClient {
           headers: {
             'Content-Type': 'application/x-www-form-urlencoded',
             'Authorization': 'Basic ' + Buffer.from(`${this.clientId}:${this.clientSecret}`).toString('base64')
-          }
+          },
+          timeout: 5000
         }
       );
 
       this.accessToken = response.data.access_token;
-      this.tokenExpiry = Date.now() + (response.data.expires_in * 1000);
+      this.tokenExpiry = Date.now() + ((response.data.expires_in - 60) * 1000);
       return this.accessToken;
     } catch (error) {
       console.error('Error getting Spotify access token:', error.message);
@@ -45,8 +46,10 @@ class SpotifyClient {
         params: {
           q: query,
           type: 'track',
-          limit: 1
-        }
+          limit: 1,
+          market: 'US'
+        },
+        timeout: 5000
       });
 
       if (response.data.tracks.items.length === 0) {
@@ -82,7 +85,8 @@ class SpotifyClient {
       const response = await axios.get(`https://api.spotify.com/v1/tracks/${trackId}`, {
         headers: {
           'Authorization': `Bearer ${token}`
-        }
+        },
+        timeout: 5000
       });
 
       const track = response.data;
@@ -138,30 +142,46 @@ class SpotifyClient {
         return null;
       }
 
-      const response = await axios.get(`https://api.spotify.com/v1/playlists/${playlistId}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
+      let allTracks = [];
+      let nextUrl = `https://api.spotify.com/v1/playlists/${playlistId}`;
+      let playlistName = null;
 
-      const playlist = response.data;
-      const tracks = playlist.tracks.items.map(item => {
-        const track = item.track;
-        return {
-          name: track.name,
-          artist: track.artists.map(a => a.name).join(', '),
-          url: track.external_urls.spotify,
-          uri: track.uri,
-          duration: track.duration_ms,
-          thumbnail: track.album.images[0]?.url || null,
-          isrc: track.external_ids?.isrc || null
-        };
-      });
+      while (nextUrl && allTracks.length < 500) {
+        const response = await axios.get(nextUrl, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          },
+          timeout: 10000
+        });
+
+        if (!playlistName) {
+          playlistName = response.data.name;
+        }
+
+        const items = response.data.tracks ? response.data.tracks.items : response.data.items;
+        
+        const tracks = items.filter(item => item.track).map(item => {
+          const track = item.track;
+          return {
+            name: track.name,
+            artist: track.artists.map(a => a.name).join(', '),
+            url: track.external_urls.spotify,
+            uri: track.uri,
+            duration: track.duration_ms,
+            thumbnail: track.album.images?.[0]?.url || null,
+            isrc: track.external_ids?.isrc || null
+          };
+        });
+
+        allTracks = allTracks.concat(tracks);
+
+        nextUrl = response.data.tracks ? response.data.tracks.next : response.data.next;
+      }
 
       return {
-        name: playlist.name,
-        tracks: tracks,
-        total: playlist.tracks.total
+        name: playlistName,
+        tracks: allTracks,
+        total: allTracks.length
       };
     } catch (error) {
       console.error('Error getting Spotify playlist:', error.message);
@@ -178,29 +198,47 @@ class SpotifyClient {
         return null;
       }
 
-      const response = await axios.get(`https://api.spotify.com/v1/albums/${albumId}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
+      let allTracks = [];
+      let nextUrl = `https://api.spotify.com/v1/albums/${albumId}`;
+      let albumName = null;
+      let albumThumbnail = null;
 
-      const album = response.data;
-      const tracks = album.tracks.items.map(track => {
-        return {
-          name: track.name,
-          artist: track.artists.map(a => a.name).join(', '),
-          url: track.external_urls.spotify,
-          uri: track.uri,
-          duration: track.duration_ms,
-          thumbnail: album.images[0]?.url || null,
-          isrc: track.external_ids?.isrc || null
-        };
-      });
+      while (nextUrl && allTracks.length < 200) {
+        const response = await axios.get(nextUrl, {
+          headers: {
+            'Authorization': `Bearer ${token}`
+          },
+          timeout: 10000
+        });
+
+        if (!albumName) {
+          albumName = response.data.name;
+          albumThumbnail = response.data.images?.[0]?.url || null;
+        }
+
+        const items = response.data.tracks ? response.data.tracks.items : response.data.items;
+        
+        const tracks = items.map(track => {
+          return {
+            name: track.name,
+            artist: track.artists.map(a => a.name).join(', '),
+            url: track.external_urls.spotify,
+            uri: track.uri,
+            duration: track.duration_ms,
+            thumbnail: albumThumbnail,
+            isrc: track.external_ids?.isrc || null
+          };
+        });
+
+        allTracks = allTracks.concat(tracks);
+
+        nextUrl = response.data.tracks ? response.data.tracks.next : response.data.next;
+      }
 
       return {
-        name: album.name,
-        tracks: tracks,
-        total: album.tracks.total
+        name: albumName,
+        tracks: allTracks,
+        total: allTracks.length
       };
     } catch (error) {
       console.error('Error getting Spotify album:', error.message);

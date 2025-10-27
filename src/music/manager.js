@@ -303,13 +303,6 @@ export async function playTrack(guildId, voiceChannelId, textChannelId, query, r
     let result;
     try {
       result = await kazagumo.search(query, { requester });
-      console.log('[Music] Query:', query);
-      console.log('[Music] Result type:', result?.type);
-      console.log('[Music] Tracks found:', result?.tracks?.length || 0);
-      
-      if (result?.tracks?.length > 0) {
-        console.log('[Music] First track:', result.tracks[0].title);
-      }
     } catch (err) {
       console.error('[Music] Error searching for track:', err);
       throw new Error(`Failed to search: ${err.message}`);
@@ -348,6 +341,74 @@ export async function playTrack(guildId, voiceChannelId, textChannelId, query, r
     return track;
   } catch (error) {
     console.error('[Music] Error in playTrack:', error);
+    throw error;
+  }
+}
+
+export async function batchPlayTracks(guildId, voiceChannelId, textChannelId, trackUrls, requester) {
+  if (!kazagumo) {
+    throw new Error('Music manager not initialized');
+  }
+
+  const availableNodes = Array.from(kazagumo.shoukaku.nodes.values()).filter(
+    node => node.state === 2
+  );
+  
+  if (availableNodes.length === 0) {
+    throw new Error('No Lavalink nodes available');
+  }
+
+  try {
+    let player = kazagumo.players.get(guildId);
+    
+    if (!player) {
+      player = await kazagumo.createPlayer({
+        guildId: guildId,
+        voiceId: voiceChannelId,
+        textId: textChannelId,
+        deaf: true,
+        volume: 100
+      });
+      
+      if (!player.data) {
+        player.data = new Map();
+      }
+    }
+    
+    if (!player.data) {
+      player.data = new Map();
+    }
+    
+    const textChannel = requester.client.channels.cache.get(textChannelId);
+    if (textChannel) {
+      player.data.set('textChannel', textChannel);
+    }
+
+    const results = await Promise.allSettled(
+      trackUrls.map(url => kazagumo.search(url, { requester }))
+    );
+
+    let addedCount = 0;
+    const wasPlaying = player.playing || player.paused;
+
+    for (const result of results) {
+      if (result.status === 'fulfilled' && result.value?.tracks?.length > 0) {
+        try {
+          player.queue.add(result.value.tracks[0]);
+          addedCount++;
+        } catch (err) {
+          console.error('[Music] Error adding track to queue:', err);
+        }
+      }
+    }
+
+    if (!wasPlaying && addedCount > 0) {
+      await player.play();
+    }
+
+    return addedCount;
+  } catch (error) {
+    console.error('[Music] Error in batchPlayTracks:', error);
     throw error;
   }
 }
