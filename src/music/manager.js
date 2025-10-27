@@ -1,0 +1,329 @@
+import { Kazagumo, Plugins } from 'kazagumo';
+import { Connectors } from 'shoukaku';
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const settings = JSON.parse(readFileSync(join(__dirname, '../config/settings.json'), 'utf-8'));
+
+let kazagumo = null;
+
+export function createMusicManager(client) {
+  kazagumo = new Kazagumo(
+    {
+      plugins: [
+        new Plugins.PlayerMoved(client)
+      ],
+      send: (guildId, payload) => {
+        const guild = client.guilds.cache.get(guildId);
+        if (guild) guild.shard.send(payload);
+      }
+    },
+    new Connectors.DiscordJS(client),
+    settings.lavalink.nodes.map(node => ({
+      name: node.host,
+      url: `${node.host}:${node.port}`,
+      auth: node.password,
+      secure: node.secure || false
+    })),
+    {
+      moveOnDisconnect: false,
+      resume: false,
+      resumeTimeout: 30,
+      reconnectTries: 2,
+      reconnectInterval: 5,
+      restTimeout: 60,
+      userAgentSuffix: 'DiscordMusicBot/1.0'
+    }
+  );
+
+  kazagumo.shoukaku.on('ready', (name) => {
+    console.log(`[Lavalink] Node ${name} is ready`);
+  });
+
+  kazagumo.shoukaku.on('error', (name, error) => {
+    console.error(`[Lavalink] Node ${name} error:`, error);
+  });
+
+  kazagumo.shoukaku.on('close', (name, code, reason) => {
+    console.log(`[Lavalink] Node ${name} closed with code ${code}: ${reason}`);
+  });
+
+  kazagumo.shoukaku.on('disconnect', (name, count) => {
+    console.log(`[Lavalink] Node ${name} disconnected. Attempt: ${count}`);
+  });
+
+  kazagumo.on('playerStart', (player, track) => {
+    try {
+      console.log(`[Music] Playing ${track.title} in guild ${player.guildId}`);
+      if (!player.history) {
+        player.history = [];
+      }
+      if (!player.skipAddToHistory) {
+        player.skipAddToHistory = false;
+      }
+    } catch (err) {
+      console.error('[Music] Error in playerStart event:', err);
+    }
+  });
+
+  kazagumo.on('playerEnd', (player, track) => {
+    try {
+      console.log(`[Music] Track ended ${track.title} in guild ${player.guildId}`);
+      if (!player.history) {
+        player.history = [];
+      }
+      
+      if (!player.skipAddToHistory) {
+        player.history.push(track);
+        if (player.history.length > 10) {
+          player.history.shift();
+        }
+      } else {
+        player.skipAddToHistory = false;
+      }
+    } catch (err) {
+      console.error('[Music] Error in playerEnd event:', err);
+    }
+  });
+
+  kazagumo.on('playerEmpty', async (player) => {
+    try {
+      console.log(`[Music] Queue empty for guild ${player.guildId}`);
+      
+      const autoplayEnabled = player.data?.get('autoplay') ?? settings.autoplay?.enabled ?? false;
+      
+      if (autoplayEnabled && player.history && player.history.length > 0) {
+        const lastTrack = player.history[player.history.length - 1];
+        console.log(`[Music] Autoplay enabled, searching for similar song to: ${lastTrack.title} by ${lastTrack.author}`);
+        
+        try {
+          const searchQuery = `${lastTrack.author} song`;
+          const result = await kazagumo.search(searchQuery, { requester: lastTrack.requester });
+          
+          if (result?.tracks && result.tracks.length > 0) {
+            const excludeKeywords = [
+              'trailer', 'teaser', 'clip', 'best of', 'compilation', 
+              'jukebox', 'mixtape', 'album', 'full movie', 'scene',
+              'behind the scenes', 'making', 'interview', 'reaction',
+              'lyric video', 'lyrics', 'official video hd'
+            ];
+            
+            const availableTracks = result.tracks.filter(track => {
+              const titleLower = track.title.toLowerCase();
+              const hasExcludedKeyword = excludeKeywords.some(keyword => 
+                titleLower.includes(keyword)
+              );
+              
+              const isInHistory = player.history.some(historyTrack => 
+                historyTrack.identifier === track.identifier
+              );
+              
+              const isTooLong = track.length && track.length > 600000;
+              
+              return !hasExcludedKeyword && !isInHistory && 
+                     track.identifier !== lastTrack.identifier && !isTooLong;
+            });
+            
+            if (availableTracks.length > 0) {
+              const track = availableTracks[0];
+              player.queue.add(track);
+              await player.play();
+              console.log(`[Music] Autoplay: Added ${track.title} by ${track.author}`);
+              
+              try {
+                const channel = player.data?.get('textChannel');
+                if (channel) {
+                  const { EmbedBuilder } = await import('discord.js');
+                  const embed = new EmbedBuilder()
+                    .setColor(settings.embedColor)
+                    .setTitle('**Autoplay**')
+                    .setDescription(`**Now Playing:** *${track.title}*\n${track.author || 'Unknown Artist'}`)
+       //             .setTimestamp();
+                  
+                  if (track.thumbnail) {
+                    embed.setThumbnail(track.thumbnail);
+                  }
+                  
+                  await channel.send({ embeds: [embed] });
+                }
+              } catch (err) {
+                console.error('[Music] Error sending autoplay notification:', err);
+              }
+              
+              return;
+            }
+          }
+          
+          console.log(`[Music] Autoplay: No suitable tracks found, destroying player`);
+        } catch (err) {
+          console.error('[Music] Error in autoplay:', err);
+        }
+      }
+      
+      console.log(`[Music] Destroying player for guild ${player.guildId}`);
+      player.destroy().catch(err => {
+        console.error('[Music] Error destroying empty player:', err);
+      });
+    } catch (err) {
+      console.error('[Music] Error in playerEmpty event:', err);
+    }
+  });
+
+  kazagumo.on('playerCreate', (player) => {
+    try {
+      console.log(`[Music] Player created for guild ${player.guildId}`);
+    } catch (err) {
+      console.error('[Music] Error in playerCreate event:', err);
+    }
+  });
+
+  kazagumo.on('playerDestroy', (player) => {
+    try {
+      console.log(`[Music] Player destroyed for guild ${player.guildId}`);
+    } catch (err) {
+      console.error('[Music] Error in playerDestroy event:', err);
+    }
+  });
+
+  kazagumo.on('playerError', (player, error) => {
+    try {
+      console.error(`[Music] Player error in guild ${player.guildId}:`, error);
+    } catch (err) {
+      console.error('[Music] Error in playerError event:', err);
+    }
+  });
+
+  kazagumo.on('playerStuck', (player, data) => {
+    try {
+      console.warn(`[Music] Player stuck in guild ${player.guildId}:`, data);
+      player.skip().catch(err => {
+        console.error('[Music] Error skipping stuck track:', err);
+      });
+    } catch (err) {
+      console.error('[Music] Error in playerStuck event:', err);
+    }
+  });
+
+  return kazagumo;
+}
+
+export function getMusicManager() {
+  return kazagumo;
+}
+
+export async function playTrack(guildId, voiceChannelId, textChannelId, query, requester) {
+  if (!kazagumo) {
+    throw new Error('Music manager not initialized');
+  }
+
+  try {
+    let player = kazagumo.players.get(guildId);
+    
+    if (!player) {
+      try {
+        player = await kazagumo.createPlayer({
+          guildId: guildId,
+          voiceId: voiceChannelId,
+          textId: textChannelId,
+          deaf: true,
+          volume: 100
+        });
+        
+        if (!player.data) {
+          player.data = new Map();
+        }
+      } catch (err) {
+        console.error('[Music] Error creating player:', err);
+        throw new Error(`Failed to create player: ${err.message}`);
+      }
+    }
+    
+    if (!player.data) {
+      player.data = new Map();
+    }
+    
+    const textChannel = requester.client.channels.cache.get(textChannelId);
+    if (textChannel) {
+      player.data.set('textChannel', textChannel);
+    }
+
+    let result;
+    try {
+      result = await kazagumo.search(query, { requester });
+      console.log('[Music] Query:', query);
+      console.log('[Music] Result type:', result?.type);
+      console.log('[Music] Tracks found:', result?.tracks?.length || 0);
+      
+      if (result?.tracks?.length > 0) {
+        console.log('[Music] First track:', result.tracks[0].title);
+      }
+    } catch (err) {
+      console.error('[Music] Error searching for track:', err);
+      throw new Error(`Failed to search: ${err.message}`);
+    }
+    
+    if (!result) {
+      throw new Error('No search results returned');
+    }
+
+    let track = null;
+    if (result.tracks && result.tracks.length > 0) {
+      track = result.tracks[0];
+    } else if (Array.isArray(result) && result.length > 0) {
+      track = result[0];
+    } else {
+      console.error('[Music] No tracks found for query:', query);
+      throw new Error(`No tracks found. Make sure your Lavalink server has Spotify plugin enabled.`);
+    }
+    
+    try {
+      player.queue.add(track);
+    } catch (err) {
+      console.error('[Music] Error adding track to queue:', err);
+      throw new Error(`Failed to add track to queue: ${err.message}`);
+    }
+
+    if (!player.playing && !player.paused) {
+      try {
+        await player.play();
+      } catch (err) {
+        console.error('[Music] Error starting playback:', err);
+        throw new Error(`Failed to start playback: ${err.message}`);
+      }
+    }
+
+    return track;
+  } catch (error) {
+    console.error('[Music] Error in playTrack:', error);
+    throw error;
+  }
+}
+
+export async function stopPlayer(guildId) {
+  if (!kazagumo) {
+    return false;
+  }
+
+  try {
+    const player = kazagumo.players.get(guildId);
+    
+    if (player) {
+      try {
+        await player.destroy();
+        return true;
+      } catch (err) {
+        console.error('[Music] Error destroying player:', err);
+        throw new Error(`Failed to destroy player: ${err.message}`);
+      }
+    }
+
+    return false;
+  } catch (error) {
+    console.error('[Music] Error in stopPlayer:', error);
+    throw error;
+  }
+}

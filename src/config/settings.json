@@ -1,0 +1,27 @@
+{
+  "prefix": "!",
+  "embedColor": "#9B59B6",
+  "autoDeleteTime": 30000,
+  "nightMode": {
+    "enabled": true,
+    "startHour": 22,
+    "endHour": 6,
+    "timezone": "Asia/Kolkata"
+  },
+  "lavalink": {
+    "nodes": [
+      {
+        "host": "lava-v4.ajieblogs.eu.org",
+        "port": 443,
+        "password": "https://dsc.gg/ajidevserver",
+        "secure": true
+      }
+    ]
+  },
+  "permissions": {
+    "djRole": null
+  },
+  "autoplay": {
+    "enabled": true
+  }
+}
