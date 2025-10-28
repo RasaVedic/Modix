@@ -5,7 +5,11 @@ import { dirname, join } from 'path';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const emojis = JSON.parse(readFileSync(join(__dirname, '../config/emojis.json'), 'utf-8'));
+const consoleEmojis = {
+  success: '✅',
+  error: '❌',
+  queue: '📋'
+};
 
 export async function loadEvents(client) {
   const eventsPath = join(__dirname, '../events');
@@ -21,11 +25,11 @@ export async function loadEvents(client) {
       } else {
         client.on(event.default.name, (...args) => event.default.execute(...args, client));
       }
-      console.log(`${emojis.success} Loaded event: ${event.default.name}`);
+      console.log(`${consoleEmojis.success} Loaded event: ${event.default.name}`);
     } else {
-      console.log(`${emojis.error} Warning: Event at ${filePath} is missing required properties.`);
+      console.log(`${consoleEmojis.error} Warning: Event at ${filePath} is missing required properties.`);
     }
   }
   
-  console.log(`${emojis.queue} Loaded ${eventFiles.length} events`);
+  console.log(`${consoleEmojis.queue} Loaded ${eventFiles.length} events`);
 }

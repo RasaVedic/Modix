@@ -1,7 +1,7 @@
 import { GuildMember } from 'discord.js';
 import { playTrack, getMusicManager, batchPlayTracks } from '../music/manager.js';
 import { createMusicEmbed, createErrorEmbed, createSuccessEmbed } from '../utils/embed.js';
-import { isNightMode, getAutoDeleteTime } from '../utils/timeUtils.js';
+import { isNightMode } from '../utils/timeUtils.js';
 import spotifyClient from '../utils/spotify.js';
 
 export default {
@@ -12,43 +12,28 @@ export default {
   usage: '!play <song name or Spotify URL>',
   async execute(message, args, client) {
     if (!args.length) {
-      const errorMsg = await message.reply({
-        embeds: [createErrorEmbed('Please provide a song name or Spotify URL!')],
+      await message.reply({
+        embeds: [createErrorEmbed('Please provide a song name or URL!')],
         allowedMentions: { repliedUser: false }
       });
-      
-      setTimeout(() => {
-        errorMsg.delete().catch(() => {});
-      }, getAutoDeleteTime());
-      
       return;
     }
 
     const voiceChannel = message.member?.voice?.channel;
     if (!voiceChannel) {
-      const errorMsg = await message.reply({
+      await message.reply({
         embeds: [createErrorEmbed('You need to be in a voice channel to play music!')],
         allowedMentions: { repliedUser: false }
       });
-      
-      setTimeout(() => {
-        errorMsg.delete().catch(() => {});
-      }, getAutoDeleteTime());
-      
       return;
     }
 
     const permissions = voiceChannel.permissionsFor(message.client.user);
     if (!permissions.has('Connect') || !permissions.has('Speak')) {
-      const errorMsg = await message.reply({
+      await message.reply({
         embeds: [createErrorEmbed('I need permissions to join and speak in your voice channel!')],
         allowedMentions: { repliedUser: false }
       });
-      
-      setTimeout(() => {
-        errorMsg.delete().catch(() => {});
-      }, getAutoDeleteTime());
-      
       return;
     }
 
@@ -56,7 +41,7 @@ export default {
     const nightMode = isNightMode();
     
     const loadingMsg = await message.reply({
-      embeds: [createMusicEmbed({ name: 'Searching...', artist: query, duration: null, thumbnail: null }, 'Loading')],
+      embeds: [createMusicEmbed({ name: 'Searching...', artist: query, duration: null, thumbnail: null })],
       allowedMentions: { repliedUser: false },
       flags: nightMode ? ['SuppressNotifications'] : []
     });
@@ -69,11 +54,6 @@ export default {
           await loadingMsg.edit({
             embeds: [createErrorEmbed('No tracks found in this playlist!')]
           });
-          
-          setTimeout(() => {
-            loadingMsg.delete().catch(() => {});
-          }, getAutoDeleteTime());
-          
           return;
         }
 
@@ -98,11 +78,6 @@ export default {
         await loadingMsg.edit({
           embeds: [createSuccessEmbed(`✅ Added **${addedCount}/${playlistData.tracks.length}** tracks from playlist **${playlistData.name}**`)]
         });
-
-        setTimeout(() => {
-          loadingMsg.delete().catch(() => {});
-        }, getAutoDeleteTime());
-
       } else if (spotifyClient.isSpotifyAlbum(query)) {
         const albumData = await spotifyClient.getAlbumTracks(query);
         
@@ -110,11 +85,6 @@ export default {
           await loadingMsg.edit({
             embeds: [createErrorEmbed('No tracks found in this album!')]
           });
-          
-          setTimeout(() => {
-            loadingMsg.delete().catch(() => {});
-          }, getAutoDeleteTime());
-          
           return;
         }
 
@@ -139,11 +109,6 @@ export default {
         await loadingMsg.edit({
           embeds: [createSuccessEmbed(`✅ Added **${addedCount}/${albumData.tracks.length}** tracks from album **${albumData.name}**`)]
         });
-
-        setTimeout(() => {
-          loadingMsg.delete().catch(() => {});
-        }, getAutoDeleteTime());
-
       } else {
         let trackInfo = null;
         let spotifyUrl = null;
@@ -162,11 +127,6 @@ export default {
           await loadingMsg.edit({
             embeds: [createErrorEmbed('No song found on Spotify!')]
           });
-          
-          setTimeout(() => {
-            loadingMsg.delete().catch(() => {});
-          }, getAutoDeleteTime());
-          
           return;
         }
 
@@ -186,7 +146,8 @@ export default {
           name: track.title,
           artist: track.author || 'Unknown Artist',
           duration: track.duration,
-          thumbnail: track.thumbnail || null
+          thumbnail: track.thumbnail || null,
+          url: track.uri || spotifyUrl
         };
 
         const embedType = wasPlaying ? 'Queue' : 'Playing';
@@ -194,22 +155,13 @@ export default {
         await loadingMsg.edit({
           embeds: [createMusicEmbed(finalTrackInfo, embedType)]
         });
-
-        setTimeout(() => {
-          loadingMsg.delete().catch(() => {});
-        }, getAutoDeleteTime());
       }
-
     } catch (error) {
       console.error('Error playing track:', error);
       
       await loadingMsg.edit({
         embeds: [createErrorEmbed(`Failed to play: ${error.message}`)]
       });
-      
-      setTimeout(() => {
-        loadingMsg.delete().catch(() => {});
-      }, getAutoDeleteTime());
     }
   }
 };

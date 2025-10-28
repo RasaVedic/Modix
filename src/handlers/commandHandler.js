@@ -6,7 +6,11 @@ import { dirname, join } from 'path';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const emojis = JSON.parse(readFileSync(join(__dirname, '../config/emojis.json'), 'utf-8'));
+const consoleEmojis = {
+  success: '✅',
+  error: '❌',
+  queue: '📋'
+};
 
 export async function loadCommands(client) {
   client.commands = new Collection();
@@ -28,11 +32,11 @@ export async function loadCommands(client) {
         });
       }
       
-      console.log(`${emojis.success} Loaded command: ${command.default.name}`);
+      console.log(`${consoleEmojis.success} Loaded command: ${command.default.name}`);
     } else {
-      console.log(`${emojis.error} Warning: Command at ${filePath} is missing required properties.`);
+      console.log(`${consoleEmojis.error} Warning: Command at ${filePath} is missing required properties.`);
     }
   }
   
-  console.log(`${emojis.queue} Loaded ${client.commands.size} commands`);
+  console.log(`${consoleEmojis.queue} Loaded ${client.commands.size} commands`);
 }

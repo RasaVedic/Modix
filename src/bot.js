@@ -12,7 +12,13 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const emojis = JSON.parse(readFileSync(join(__dirname, 'config/emojis.json'), 'utf-8'));
+const consoleEmojis = {
+  loading: '⏳',
+  success: '✅',
+  error: '❌',
+  music: '🎵',
+  queue: '📋'
+};
 
 const client = new Client({
   intents: [
@@ -27,7 +33,7 @@ client.manager = null;
 
 async function init() {
   try {
-    console.log(`${emojis.loading} Starting Discord Music Bot...`);
+    console.log(`${consoleEmojis.loading} Starting Discord Music Bot...`);
     
     await loadCommands(client);
     await loadEvents(client);
@@ -36,19 +42,19 @@ async function init() {
     
     await client.login(process.env.DISCORD_TOKEN);
     
-    console.log(`${emojis.success} Discord Music Bot is ready!`);
+    console.log(`${consoleEmojis.success} Discord Music Bot is ready!`);
   } catch (error) {
-    console.error(`${emojis.error} Fatal error during initialization:`, error);
+    console.error(`${consoleEmojis.error} Fatal error during initialization:`, error);
     process.exit(1);
   }
 }
 
 process.on('unhandledRejection', (error) => {
-  console.error(`${emojis.error} Unhandled promise rejection:`, error);
+  console.error(`${consoleEmojis.error} Unhandled promise rejection:`, error);
 });
 
 process.on('uncaughtException', (error) => {
-  console.error(`${emojis.error} Uncaught exception:`, error);
+  console.error(`${consoleEmojis.error} Uncaught exception:`, error);
   process.exit(1);
 });
 

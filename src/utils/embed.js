@@ -11,8 +11,7 @@ const emojis = JSON.parse(readFileSync(join(__dirname, '../config/emojis.json'),
 
 export function createEmbed(title, description, type = 'info') {
   const embed = new EmbedBuilder()
-    .setColor(settings.embedColor)
-    .setTimestamp();
+    .setColor(settings.embedColor);
 
   if (title) {
     let emoji = '';
@@ -42,6 +41,15 @@ export function createEmbed(title, description, type = 'info') {
   return embed;
 }
 
+function sanitizeTitle(title) {
+  if (!title) return 'Unknown';
+  let cleanTitle = title.replace(/[^\w\s\-\(\)\[\]]/g, '').trim();
+  if (cleanTitle.length > 50) {
+    cleanTitle = cleanTitle.substring(0, 50) + '...';
+  }
+  return cleanTitle;
+}
+
 export function createMusicEmbed(trackInfo, action = 'playing') {
   let title;
   if (action.toLowerCase() === 'queue') {
@@ -52,11 +60,13 @@ export function createMusicEmbed(trackInfo, action = 'playing') {
     title = `${emojis.music} Now ${action}`;
   }
   
+  const cleanTitle = sanitizeTitle(trackInfo.name);
+  const titleLink = trackInfo.url ? `[${cleanTitle}](${trackInfo.url})` : `**${cleanTitle}**`;
+  
   const embed = new EmbedBuilder()
     .setColor(settings.embedColor)
     .setTitle(title)
-    .setDescription(`**${trackInfo.name}**\n${trackInfo.artist}`)
-    .setTimestamp();
+    .setDescription(`${titleLink}\n${trackInfo.artist}`);
 
   if (trackInfo.thumbnail) {
     embed.setThumbnail(trackInfo.thumbnail);
@@ -72,11 +82,21 @@ export function createMusicEmbed(trackInfo, action = 'playing') {
 }
 
 export function createErrorEmbed(message) {
-  return createEmbed('Error', message, 'error');
+  const embed = new EmbedBuilder()
+    .setColor(settings.embedColor)
+    .setDescription(`${emojis.error} ${message}`);
+  return embed;
 }
 
 export function createSuccessEmbed(message) {
-  return createEmbed('Success', message, 'success');
+  const embed = new EmbedBuilder()
+    .setColor(settings.embedColor)
+    .setDescription(`${emojis.success} ${message}`);
+  return embed;
+}
+
+export function sanitizeSongTitle(title) {
+  return sanitizeTitle(title);
 }
 
 export { emojis, settings };

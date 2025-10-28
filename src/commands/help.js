@@ -1,6 +1,6 @@
 import { EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, StringSelectMenuOptionBuilder } from 'discord.js';
 import { settings, emojis } from '../utils/embed.js';
-import { isNightMode, getAutoDeleteTime } from '../utils/timeUtils.js';
+import { isNightMode } from '../utils/timeUtils.js';
 
 export default {
   name: 'help',
@@ -24,7 +24,7 @@ export default {
       .setColor(settings.embedColor)
       .setTitle(`${emojis.music} Music Bot Help`)
       .setDescription(`Use the dropdown below to view commands by category.\n\nPrefix: **${settings.prefix}**`)
-      .setFooter({ text: `Total Commands: ${commands.size} | Auto-delete after ${settings.autoDeleteTime / 1000}s` });
+      .setImage('https://cdn.discordapp.com/attachments/1413041178751799296/1432568158417584181/582b0c52e91fc6213380eae865b9be74.png');
 
     const selectMenu = new StringSelectMenuBuilder()
       .setCustomId('help_category')
@@ -65,8 +65,7 @@ export default {
       const categoryEmbed = new EmbedBuilder()
         .setColor(settings.embedColor)
         .setTitle(`${emojis.music} ${category} Commands`)
-        .setDescription(`Here are all commands in **${category}** category:`)
-        .setFooter({ text: `Prefix: ${settings.prefix}` });
+        .setDescription(`Here are all commands in **${category}** category:`);
 
       categoryCommands.forEach(cmd => {
         categoryEmbed.addFields({
@@ -86,9 +85,5 @@ export default {
         console.error('[Help] Error removing components:', err);
       }
     });
-
-    setTimeout(() => {
-      replyMsg.delete().catch(() => {});
-    }, getAutoDeleteTime());
   }
 };

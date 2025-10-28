@@ -153,11 +153,20 @@ export function createMusicManager(client) {
                 const channel = player.data?.get('textChannel');
                 if (channel) {
                   const { EmbedBuilder } = await import('discord.js');
+                  const sanitizeTitle = (title) => {
+                    if (!title) return 'Unknown';
+                    let cleanTitle = title.replace(/[^\w\s\-\(\)\[\]]/g, '').trim();
+                    if (cleanTitle.length > 30) {
+                      cleanTitle = cleanTitle.substring(0, 30) + '...';
+                    }
+                    return cleanTitle;
+                  };
+                  const cleanTitle = sanitizeTitle(track.title);
+                  const titleLink = track.uri ? `[${cleanTitle}](${track.uri})` : `**${cleanTitle}**`;
                   const embed = new EmbedBuilder()
                     .setColor(settings.embedColor)
                     .setTitle('**Autoplay**')
-                    .setDescription(`**Now Playing:** *${track.title}*\n${track.author || 'Unknown Artist'}`)
-       //             .setTimestamp();
+                    .setDescription(`**Title : ** *${titleLink}*\n**Author:** ${track.author || 'Unknown Artist'}`);
                   
                   if (track.thumbnail) {
                     embed.setThumbnail(track.thumbnail);
@@ -266,7 +275,7 @@ export async function playTrack(guildId, voiceChannelId, textChannelId, query, r
   );
   
   if (availableNodes.length === 0) {
-    throw new Error('No Lavalink nodes available. Please try again later. The bot owner has been notified.');
+    throw new Error('*No Lavalink nodes available. Please try again later. The bot owner has been notified.*');
   }
 
   try {

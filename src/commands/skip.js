@@ -1,6 +1,6 @@
 import { getMusicManager } from '../music/manager.js';
-import { createSuccessEmbed, createErrorEmbed } from '../utils/embed.js';
-import { isNightMode, getAutoDeleteTime } from '../utils/timeUtils.js';
+import { createSuccessEmbed, createErrorEmbed, sanitizeSongTitle } from '../utils/embed.js';
+import { isNightMode } from '../utils/timeUtils.js';
 
 export default {
   name: 'skip',
@@ -11,63 +11,47 @@ export default {
   async execute(message, args, client) {
     const voiceChannel = message.member?.voice?.channel;
     if (!voiceChannel) {
-      const errorMsg = await message.reply({
-        embeds: [createErrorEmbed('You need to be in a voice channel!')],
+      await message.reply({
+        embeds: [createErrorEmbed('**You need to be in a voice channel!**')],
         allowedMentions: { repliedUser: false }
       });
-      
-      setTimeout(() => {
-        errorMsg.delete().catch(() => {});
-      }, getAutoDeleteTime());
-      
       return;
     }
 
     try {
       const manager = getMusicManager();
       if (!manager) {
-        const errorMsg = await message.reply({
+        await message.reply({
           embeds: [createErrorEmbed('Music manager not initialized!')],
           allowedMentions: { repliedUser: false }
         });
-        
-        setTimeout(() => {
-          errorMsg.delete().catch(() => {});
-        }, getAutoDeleteTime());
-        
         return;
       }
 
       const player = manager.players.get(message.guild.id);
       
       if (!player || !player.queue.current) {
-        const errorMsg = await message.reply({
-          embeds: [createErrorEmbed('No music is currently playing!')],
+        await message.reply({
+          embeds: [createErrorEmbed('*No music is currently playing!*')],
           allowedMentions: { repliedUser: false }
         });
-        
-        setTimeout(() => {
-          errorMsg.delete().catch(() => {});
-        }, getAutoDeleteTime());
-        
         return;
       }
 
-      const skippedTrack = player.queue.current.title;
+      const skippedTrack = player.queue.current;
       
       try {
         player.skip();
         
+        const cleanTitle = sanitizeSongTitle(skippedTrack.title);
+        const titleLink = skippedTrack.uri ? `[${cleanTitle}](${skippedTrack.uri})` : `**${cleanTitle}**`;
+        
         const nightMode = isNightMode();
-        const replyMsg = await message.reply({
-          embeds: [createSuccessEmbed(`Skipped: **${skippedTrack}**`)],
+        await message.reply({
+          embeds: [createSuccessEmbed(`**Skipped:** *${titleLink}*`)],
           allowedMentions: { repliedUser: false },
           flags: nightMode ? ['SuppressNotifications'] : []
         });
-
-        setTimeout(() => {
-          replyMsg.delete().catch(() => {});
-        }, getAutoDeleteTime());
       } catch (err) {
         console.error('[Music] Error skipping track:', err);
         throw new Error(`Failed to skip: ${err.message}`);
@@ -76,14 +60,10 @@ export default {
     } catch (error) {
       console.error('Error skipping track:', error);
       
-      const errorMsg = await message.reply({
-        embeds: [createErrorEmbed('Failed to skip the song!')],
+      await message.reply({
+        embeds: [createErrorEmbed('**Failed to skip the song!**')],
         allowedMentions: { repliedUser: false }
       });
-      
-      setTimeout(() => {
-        errorMsg.delete().catch(() => {});
-      }, getAutoDeleteTime());
     }
   }
 };
