@@ -23,13 +23,6 @@
         "port": 443,
         "password": "https://dsc.gg/ajidevserver",
         "secure": true
-      },
-      {
-        "name": "Creavite-US",
-        "host": "us1.lavalink.creavite.co",
-        "port": 20080,
-        "password": "auto.creavite.co",
-        "secure": false
       }
     ]
   },
